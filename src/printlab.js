@@ -90,4 +90,43 @@ document.querySelectorAll('[data-export]').forEach(b=>b.onclick=()=>{page.queryS
 
 applySize();renderGrid();renderGuides();setZoom(.78)
 
-function updateDraggedElement(item){const el=[...page.querySelectorAll('.canvas-item')].find(n=>n.dataset.id===item.id);if(!el)return;el.style.left=item.x+'px';el.style.top=item.y+'px';el.style.width=item.w+'px';el.style.height=item.h+'px';el.style.transform=`rotate(${item.r||0}deg)`;if(item.cropping){const s=item.crop||{x:0,y:0,w:1,h:1},sel=el.querySelector('.crop-selection');if(sel)sel.style.cssText=`left:${s.x*100}%;top:${s.y*100}%;width:${s.w*100}%;height:${s.h*100}%`}}
+function updateDraggedElement(item){const el=[...page.querySelectorAll('.canvas-item')].find(n=>n.dataset.id===item.id);if(!el)return;el.style.left=item.x+'px';el.style.top=item.y+'px';el.style.width=item.w+'px';el.style.height=item.h+'px';el.style.transform=`rotate(${item.r||0}deg)`;if(item.cropping){const s=item.crop||{x:0,y:0,w:1,h:1},sel=el.querySelector('.crop-selection');if(sel)sel.style.cssText=`left:${s.x*100}%;top:${s.y*100}%;width:${s.w*100}%;height:${s.h*100}%`}}document.addEventListener('click',e=>{if(e.target?.id!=='cropBtn')return
+  const item=selected(); if(!item||item.type!=='image')return
+  e.preventDefault();e.stopPropagation()
+
+  if(item.cropping){
+    const c=item.crop||{x:0,y:0,w:1,h:1}
+    const ff=item.fullFrame||{x:item.x,y:item.y,w:item.w,h:item.h}
+    item.fullFrame={...ff}
+    item.crop={...c}
+    item.x=ff.x+ff.w*c.x
+    item.y=ff.y+ff.h*c.y
+    item.w=ff.w*c.w
+    item.h=ff.h*c.h
+    item.cropping=false
+  }else{
+    const c=item.crop||{x:0,y:0,w:1,h:1}
+    let ff=item.fullFrame
+
+    if(c.w<1||c.h<1||c.x>0||c.y>0){
+      ff={
+        x:item.x-item.w*c.x/c.w,
+        y:item.y-item.h*c.y/c.h,
+        w:item.w/c.w,
+        h:item.h/c.h
+      }
+    }else{
+      ff={x:item.x,y:item.y,w:item.w,h:item.h}
+    }
+
+    item.fullFrame={...ff}
+    item.crop={...c}
+    item.x=ff.x
+    item.y=ff.y
+    item.w=ff.w
+    item.h=ff.h
+    item.cropping=true
+  }
+
+  renderItems();renderProperties()
+},true)
