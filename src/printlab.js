@@ -9,6 +9,17 @@ const RULER = 44 // ruler thickness in px (keep in sync with --ruler in editor.c
 const SNAP_PX = 6 // snap distance in screen pixels
 const MIN_CROP = 0.05
 const FULL = { x: 0, y: 0, w: 1, h: 1 }
+const FONTS = [
+  ['Sans-serif (Arial)', 'Arial, Helvetica, sans-serif'],
+  ['Serif (Georgia)', "Georgia, 'Times New Roman', serif"],
+  ['Times New Roman', "'Times New Roman', Times, serif"],
+  ['Monospace (Courier)', "'Courier New', Courier, monospace"],
+  ['Verdana', 'Verdana, Geneva, sans-serif'],
+  ['Trebuchet MS', "'Trebuchet MS', Helvetica, sans-serif"],
+  ['Impact', "Impact, 'Arial Black', sans-serif"],
+  ['Handwriting', "'Brush Script MT', 'Comic Sans MS', cursive"],
+]
+const BORDER_STYLES = ['solid', 'dashed', 'dotted', 'double']
 const FORMATS = { A4: [210, 297], A5: [148.5, 210], Letter: [215.9, 279.4] }
 
 const state = {
@@ -96,6 +107,10 @@ $('#app').innerHTML = `
       <div class="page-shell" id="pageShell"><div class="page" id="page"></div></div>
     </div>
   </section>
+  <aside class="layers">
+    <h3>Layers</h3>
+    <div id="layerList"></div>
+  </aside>
 </main>`
 
 const page = $('#page')
@@ -337,6 +352,7 @@ function placeEl(el, item) {
   el.style.width = item.w + 'px'
   el.style.height = item.h + 'px'
   el.style.transform = `rotate(${item.r || 0}deg)`
+  el.style.display = item.hidden ? 'none' : ''
   const label = el.querySelector('.preset strong')
   if (label) label.style.fontSize = Math.max(8, Math.min(item.w * 0.2, item.h * 0.15)) + 'px'
   if (item.cropping) applyCropUI(el, item)
@@ -356,8 +372,16 @@ function buildItem(item) {
   el.dataset.id = item.id
 
   if (item.type === 'text') {
-    const css = `font-size:${item.font}px;color:${esc(item.color)};font-weight:${item.bold ? 700 : 400}`
-    el.innerHTML = `<div class="text-content" style="${css}">${esc(item.text)}</div>`
+    const css = [
+      `font-size:${item.font}px`,
+      `color:${esc(item.color)}`,
+      `font-weight:${item.bold ? 700 : 400}`,
+      `font-family:${esc(item.family || FONTS[0][1])}`,
+      `padding:${item.pad ?? 4}px`,
+      `border-radius:${item.radius || 0}px`,
+      item.borderW > 0 ? `border:${item.borderW}px ${item.borderStyle || 'solid'} ${esc(item.borderColor || '#111827')}` : '',
+    ].join(';')
+    el.innerHTML = `<div class="text-content" style="${css}"><div style="width:100%;text-align:${item.align || 'left'}">${esc(item.text)}</div></div>`
   } else if (item.type === 'top') {
     el.innerHTML = `<div class="preset">${TOP_SVG}<strong>TOP</strong></div>`
   } else if (item.type === 'fragile') {
@@ -385,6 +409,71 @@ function buildItem(item) {
 function renderItems() {
   page.querySelectorAll('.canvas-item').forEach((e) => e.remove())
   for (const item of state.items) page.append(buildItem(item))
+  renderLayers()
+}
+
+/* ------------------------------------------------------------------ *
+ *  Layers panel
+ * ------------------------------------------------------------------ */
+const LAYER_ICONS = { text: 'T', top: '↑', fragile: '◇', image: '▣' }
+let layerDragId = null
+
+function layerName(item) {
+  if (item.type === 'text') return (item.text || '').split('\n')[0].slice(0, 28) || 'Text'
+  if (item.type === 'image') return item.name || 'Image'
+  return item.type === 'top' ? 'TOP label' : 'FRAGILE label'
+}
+
+function renderLayers() {
+  const list = $('#layerList')
+  if (!state.items.length) {
+    list.innerHTML = '<p class="empty">No objects yet</p>'
+    return
+  }
+  list.innerHTML = ''
+  for (const item of [...state.items].reverse()) {
+    const row = document.createElement('div')
+    row.className = 'layer-row' + (item.id === state.selected ? ' selected' : '') + (item.hidden ? ' hidden' : '')
+    row.draggable = true
+    const thumb = item.type === 'image' ? `<img class="layer-thumb" src="${item.src}" alt="" draggable="false">` : `<span class="layer-thumb">${LAYER_ICONS[item.type]}</span>`
+    row.innerHTML = `<button class="layer-eye" title="Show / hide">${item.hidden ? '○' : '●'}</button>${thumb}<span class="layer-name">${esc(layerName(item))}</span><button class="layer-del" title="Delete">×</button>`
+    row.onclick = () => select(item.id)
+    row.querySelector('.layer-eye').onclick = (e) => {
+      e.stopPropagation()
+      item.hidden = !item.hidden
+      renderItems()
+    }
+    row.querySelector('.layer-del').onclick = (e) => {
+      e.stopPropagation()
+      removeItem(item)
+    }
+    row.ondragstart = (e) => {
+      layerDragId = item.id
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData('text/plain', item.id)
+    }
+    row.ondragover = (e) => {
+      if (!layerDragId) return
+      e.preventDefault()
+      row.classList.add('drop-target')
+    }
+    row.ondragleave = () => row.classList.remove('drop-target')
+    row.ondrop = (e) => {
+      e.preventDefault()
+      const from = state.items.findIndex((i) => i.id === layerDragId)
+      const to = state.items.indexOf(item)
+      layerDragId = null
+      if (from < 0 || from === to) return renderLayers()
+      const [moved] = state.items.splice(from, 1)
+      state.items.splice(to, 0, moved)
+      renderItems()
+    }
+    row.ondragend = () => {
+      layerDragId = null
+      renderLayers()
+    }
+    list.append(row)
+  }
 }
 
 function updateDraggedElement(item) {
@@ -468,6 +557,35 @@ function setCrop(i, c) {
   reframe(i, croppedFrame(f, c))
 }
 
+/** Width of the uncropped image relative to its original size, in %. */
+function scalePct(i) {
+  const c = i.crop || FULL
+  const fullW = i.cropping ? i.w : i.w / c.w
+  return Math.round((fullW / i.origW) * 1000) / 10
+}
+
+/** Scales the image uniformly around its centre so that the uncropped width equals `percent` of the original. */
+function setScale(i, percent) {
+  const k = percent / scalePct(i)
+  const cx = i.x + i.w / 2
+  const cy = i.y + i.h / 2
+  i.w *= k
+  i.h *= k
+  i.x = cx - i.w / 2
+  i.y = cy - i.h / 2
+}
+
+/** Restores the original physical size (and aspect ratio) around the image centre. */
+function setOriginalSize(i) {
+  const c = i.cropping ? FULL : i.crop || FULL
+  const cx = i.x + i.w / 2
+  const cy = i.y + i.h / 2
+  i.w = i.origW * c.w
+  i.h = i.origH * c.h
+  i.x = cx - i.w / 2
+  i.y = cy - i.h / 2
+}
+
 /* ------------------------------------------------------------------ *
  *  Properties panel
  * ------------------------------------------------------------------ */
@@ -489,13 +607,24 @@ function renderProperties() {
     ${
       item.type === 'text'
         ? `<label>Text<textarea id="ptext"></textarea></label>
+           <label>Font<select id="pfamily">${FONTS.map(([n, f]) => `<option value="${esc(f)}" ${f === (item.family || FONTS[0][1]) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
            <div class="props-grid">${numField('pfont', 'Size', item.font, 'px')}<label>Color<input id="pcolor" type="color" value="${esc(item.color)}"></label></div>
-           <label class="check"><input id="pbold" type="checkbox" ${item.bold ? 'checked' : ''}> Bold</label>`
+           <div class="seg" id="palign">${['left', 'center', 'right'].map((a) => `<button data-align="${a}" class="${(item.align || 'left') === a ? 'active' : ''}">${a[0].toUpperCase() + a.slice(1)}</button>`).join('')}</div>
+           <label class="check"><input id="pbold" type="checkbox" ${item.bold ? 'checked' : ''}> Bold</label>
+           <h4 class="sub">Border</h4>
+           <div class="props-grid">${numField('pbw', 'Width', item.borderW || 0, 'px')}${numField('pbr', 'Radius', item.radius || 0, 'px')}</div>
+           <div class="props-grid"><label>Style<select id="pbs">${BORDER_STYLES.map((b) => `<option ${b === (item.borderStyle || 'solid') ? 'selected' : ''}>${b}</option>`).join('')}</select></label>
+             <label>Color<input id="pbc" type="color" value="${esc(item.borderColor || '#111827')}"></label></div>
+           ${numField('ppad', 'Padding', item.pad ?? 4, 'px')}`
         : ''
     }
     ${
       item.type === 'image'
-        ? `<button class="wide-button" id="cropBtn">${item.cropping ? 'Finish crop' : 'Crop image'}</button>
+        ? `<h4 class="sub">Size</h4>
+           <label>Scale (100% = original size)<div class="scale-row"><input id="pscaleRange" type="range" min="1" max="100"><div class="field-unit"><input id="pscale" type="number" min="1" max="1000" step="any"><b>%</b></div></div></label>
+           <button class="wide-button" id="origBtn">Show at original size</button>
+           <h4 class="sub">Crop</h4>
+           <button class="wide-button" id="cropBtn">${item.cropping ? 'Finish crop' : 'Crop image'}</button>
            <div class="crop-controls">
              ${numField('cropLeft', 'Left', pct(c.x), '%')}${numField('cropTop', 'Top', pct(c.y), '%')}
              ${numField('cropRight', 'Right', pct(1 - c.x - c.w), '%')}${numField('cropBottom', 'Bottom', pct(1 - c.y - c.h), '%')}
@@ -528,9 +657,36 @@ function renderProperties() {
     $('#pfont').oninput = (e) => ((item.font = Math.max(1, +e.target.value || 1)), renderItems())
     $('#pcolor').oninput = (e) => ((item.color = e.target.value), renderItems())
     $('#pbold').onchange = (e) => ((item.bold = e.target.checked), renderItems())
+    $('#pfamily').onchange = (e) => ((item.family = e.target.value), renderItems())
+    $('#pbw').oninput = (e) => ((item.borderW = Math.max(0, +e.target.value || 0)), renderItems())
+    $('#pbr').oninput = (e) => ((item.radius = Math.max(0, +e.target.value || 0)), renderItems())
+    $('#pbs').onchange = (e) => ((item.borderStyle = e.target.value), renderItems())
+    $('#pbc').oninput = (e) => ((item.borderColor = e.target.value), renderItems())
+    $('#ppad').oninput = (e) => ((item.pad = Math.max(0, +e.target.value || 0)), renderItems())
+    $('#palign').onclick = (e) => {
+      const b = e.target.closest('button')
+      if (!b) return
+      item.align = b.dataset.align
+      $('#palign').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b))
+      renderItems()
+    }
   }
 
   if (item.type === 'image') {
+    const applyScale = (v) => {
+      if (!(v > 0)) return
+      setScale(item, v)
+      renderItems()
+      syncProps(item)
+    }
+    $('#pscaleRange').oninput = (e) => applyScale(+e.target.value)
+    $('#pscale').oninput = (e) => applyScale(+e.target.value)
+    $('#origBtn').onclick = () => {
+      setOriginalSize(item)
+      renderItems()
+      renderProperties()
+    }
+    syncProps(item)
     $('#cropBtn').onclick = () => {
       item.cropping ? endCrop(item) : startCrop(item)
       renderItems()
@@ -584,6 +740,9 @@ function syncProps(item) {
     set('cropTop', pct(c.y))
     set('cropRight', pct(1 - c.x - c.w))
     set('cropBottom', pct(1 - c.y - c.h))
+    const sc = scalePct(item)
+    set('pscale', sc)
+    set('pscaleRange', clamp(sc, 1, 100))
   }
 }
 
@@ -880,12 +1039,13 @@ function centered(w, h) {
   return { x: (s.w - w) / 2 + n, y: (s.h - h) / 2 + n, w, h }
 }
 
-$('#textBtn').onclick = () => addItem({ id: uid(), type: 'text', ...centered(240, 50), text: 'Enter text', font: 18, color: '#111827', bold: false, r: 0 })
+$('#textBtn').onclick = () => addItem({ id: uid(), type: 'text', ...centered(240, 50), text: 'Enter text', font: 18, color: '#111827', bold: false, family: FONTS[0][1], align: 'left', pad: 4, borderW: 0, borderStyle: 'solid', borderColor: '#111827', radius: 0, r: 0 })
 $('#topBtn').onclick = () => addItem({ id: uid(), type: 'top', ...centered(150, 180), r: 0 })
 $('#fragileBtn').onclick = () => addItem({ id: uid(), type: 'fragile', ...centered(180, 180), r: 0 })
 $('#importBtn').onclick = () => $('#fileInput').click()
 
-function addImage(src, nw, nh) {
+/** `orig` is the original physical size of the image in editor px (mm × 3). */
+function addImage(src, nw, nh, name, orig) {
   const s = pageSize()
   let w = s.w * 0.6
   let h = (w * nh) / nw
@@ -893,7 +1053,7 @@ function addImage(src, nw, nh) {
     h = s.h * 0.6
     w = (h * nw) / nh
   }
-  addItem({ id: uid(), type: 'image', src, ...centered(w, h), r: 0, crop: { ...FULL } })
+  addItem({ id: uid(), type: 'image', name, src, ...centered(w, h), r: 0, crop: { ...FULL }, origW: orig.w, origH: orig.h })
 }
 
 function loadImage(url) {
@@ -910,24 +1070,30 @@ async function pdfToImage(file) {
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
   const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
   const p = await pdf.getPage(1)
+  const page1 = p.getViewport({ scale: 1 }) // PDF points (1/72 inch) → original physical size
   const viewport = p.getViewport({ scale: 2 })
   const canvas = document.createElement('canvas')
   canvas.width = Math.ceil(viewport.width)
   canvas.height = Math.ceil(viewport.height)
   await p.render({ canvas, viewport }).promise
   const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'))
-  return { url: URL.createObjectURL(blob), w: canvas.width, h: canvas.height }
+  const ptToPx = (25.4 / 72) * MM
+  return { url: URL.createObjectURL(blob), w: canvas.width, h: canvas.height, orig: { w: page1.width * ptToPx, h: page1.height * ptToPx } }
 }
 
 async function importFile(file) {
   try {
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-      const { url, w, h } = await pdfToImage(file)
-      addImage(url, w, h)
+      const { url, w, h, orig } = await pdfToImage(file)
+      addImage(url, w, h, file.name, orig)
     } else if (file.type.startsWith('image/')) {
       const url = URL.createObjectURL(file)
       const img = await loadImage(url)
-      addImage(url, img.naturalWidth || 1, img.naturalHeight || 1)
+      const nw = img.naturalWidth || 1
+      const nh = img.naturalHeight || 1
+      // images carry no reliable DPI information, so 1 image px = 1 CSS px (96 dpi)
+      const pxToPx = (25.4 / 96) * MM
+      addImage(url, nw, nh, file.name, { w: nw * pxToPx, h: nh * pxToPx })
     } else {
       alert(`"${file.name}" is not an image or PDF.`)
     }

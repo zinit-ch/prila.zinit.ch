@@ -16,7 +16,7 @@ body { margin: 0; overflow: hidden; }
 button { font-family: inherit; }
 
 /* ---------- Top bar ---------- */
-.topbar { flex: none; height: 60px; background: #fff; border-bottom: 1px solid #e5e8ef; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; position: relative; z-index: 20; }
+.topbar { flex: none; height: 60px; background: #fff; border-bottom: 1px solid #e5e8ef; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; position: relative; z-index: 50; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--brand); color: #fff; font-weight: 800; }
 .top-actions { display: flex; align-items: center; gap: 7px; }
@@ -30,7 +30,7 @@ button { font-family: inherit; }
 .export-menu button:hover { background: var(--brand-soft); }
 
 /* ---------- Layout ---------- */
-.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px 1fr; }
+.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px 1fr 230px; }
 .sidebar { background: #fff; border-right: 1px solid var(--line); padding: 12px 16px 28px; overflow: auto; }
 .sidebar section { border-bottom: 1px solid #edf0f4; padding: 12px 0 14px; }
 .sidebar h3 { text-transform: uppercase; font-size: 11px; letter-spacing: .09em; color: #8b94a5; margin: 0 0 10px; }
@@ -62,6 +62,28 @@ button { font-family: inherit; }
 .guide-row input { height: 28px !important; }
 .guide-delete { border: 0; background: transparent; color: #9ba3b1; font-size: 18px; cursor: pointer; }
 .guide-delete:hover { color: #d64747; }
+
+.sub { margin: 14px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8b94a5; }
+.seg { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: 9px; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { height: 30px; border: 0; background: #fff; color: #667085; font-weight: 650; font-size: 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.active { background: var(--brand-soft); color: var(--brand); }
+.scale-row { display: grid; grid-template-columns: 1fr 86px; gap: 8px; align-items: center; }
+.scale-row input[type=range] { accent-color: var(--brand); width: 100%; padding: 0; height: 20px; border: 0; }
+
+/* ---------- Layers ---------- */
+.layers { background: #fff; border-left: 1px solid var(--line); padding: 12px; overflow: auto; }
+.layers h3 { text-transform: uppercase; font-size: 11px; letter-spacing: .09em; color: #8b94a5; margin: 0 0 10px; }
+#layerList { display: flex; flex-direction: column; gap: 3px; }
+.layer-row { display: flex; align-items: center; gap: 7px; padding: 5px 6px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; font-size: 12px; color: #354052; }
+.layer-row:hover { background: #f6f7fa; }
+.layer-row.selected { background: var(--brand-soft); border-color: #aab0f2; }
+.layer-row.hidden .layer-name, .layer-row.hidden .layer-thumb { opacity: .4; }
+.layer-row.drop-target { box-shadow: 0 -2px 0 var(--brand); }
+.layer-thumb { width: 28px; height: 28px; flex: none; border-radius: 5px; background: #f0f2f5; display: grid; place-items: center; object-fit: cover; font-weight: 700; color: #667085; }
+.layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer-eye, .layer-del { border: 0; background: transparent; cursor: pointer; color: #8b94a5; font-size: 14px; padding: 2px 4px; }
+.layer-del:hover { color: #d64747; }
 
 /* ---------- Canvas area ---------- */
 .canvas-area { background: #e9edf3; overflow: auto; position: relative; }
@@ -138,7 +160,7 @@ button { font-family: inherit; }
 .rotate-handle::after { content: ''; position: absolute; left: 4px; top: 12px; width: 2px; height: 14px; background: var(--brand); }
 
 @media (max-width: 900px) {
-  .workspace { grid-template-columns: 220px 1fr; }
+  .workspace { grid-template-columns: 220px 1fr 190px; }
   .sidebar { padding: 10px; }
 }
 
@@ -146,7 +168,7 @@ button { font-family: inherit; }
 @media print {
   html, body { height: auto; overflow: visible; background: #fff; }
   #app { display: block; height: auto; }
-  .topbar, .sidebar, .canvas-toolbar, .ruler, .corner { display: none !important; }
+  .topbar, .sidebar, .layers, .canvas-toolbar, .ruler, .corner { display: none !important; }
   .workspace { display: block; }
   .canvas-area { overflow: visible; background: #fff; }
   .ruler-stage { position: static; width: auto !important; height: auto !important; }

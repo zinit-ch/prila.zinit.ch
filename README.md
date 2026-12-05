@@ -7,7 +7,9 @@ A browser-based print layout editor for arranging images, PDFs, preset labels, t
 - Import images and first-page PDF previews
 - Resize, move, rotate (Shift = 15° steps), duplicate, delete and crop objects directly on the page
 - Zoom (buttons, slider, Ctrl/Cmd + mouse wheel, Fit)
-- Add text, TOP, and FRAGILE presets
+- Add text (font, size, colour, bold, alignment, border with style/radius/padding), TOP, and FRAGILE presets
+- Layers panel on the right: select, show/hide, delete and drag to reorder
+- Show imported images/PDFs at original size and scale them from 1–100 % (PDFs = true page size, images = 96 dpi)
 - A4 default with A5 and Letter formats plus portrait/landscape orientation
 - A4 split layouts for two A5 or four A6 blocks
 - Top and left rulers in millimetres or pixels
