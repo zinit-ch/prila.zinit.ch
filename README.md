@@ -5,19 +5,31 @@ A browser-based print layout editor for arranging images, PDFs, preset labels, t
 ## Features
 
 - Import images and first-page PDF previews
-- Resize, move, duplicate, delete, and crop imported objects
+- Resize, move, rotate (Shift = 15° steps), duplicate, delete and crop objects directly on the page
+- Zoom (buttons, slider, Ctrl/Cmd + mouse wheel, Fit)
 - Add text, TOP, and FRAGILE presets
 - A4 default with A5 and Letter formats plus portrait/landscape orientation
 - A4 split layouts for two A5 or four A6 blocks
 - Top and left rulers in millimetres or pixels
 - Adjustable grid, grid visibility, and grid snapping
-- Ruler-to-page guides with center and quarter-page snap points
+- Guides: drag down from the top ruler for horizontal lines, right from the left ruler for vertical lines; drag them back onto the ruler to remove. Objects and guides snap to guides, page centre and layout lines
 - Exact guide positions in the sidebar
 - Export to PNG or PDF, or print directly
 
+## Shortcuts
+
+| Key | Action |
+| --- | --- |
+| Delete / Backspace | Delete selected object |
+| Arrow keys (+ Shift) | Nudge by 1 (10) mm/px |
+| Ctrl/Cmd + D | Duplicate |
+| Esc | Deselect |
+| Alt while dragging | Disable snapping |
+| Shift while resizing | Toggle proportional resize (images are proportional by default) |
+
 ## Local development
 
-```powershell
+```sh
 npm install
 npm run dev
 ```
@@ -26,7 +38,7 @@ Open the local URL shown by Vite.
 
 ## Build
 
-```powershell
+```sh
 npm run build
 ```
 
@@ -36,7 +48,7 @@ The deployable static files are generated in `dist/`.
 
 1. Push the repository to GitHub.
 2. In **Settings → Pages**, set **Source** to **GitHub Actions**.
-3. Add a workflow that runs `npm ci`, `npm run build`, uploads `dist`, and deploys it with `actions/deploy-pages`.
+3. Push to `main`: the included workflow (`.github/workflows/pages.yml`) builds and deploys the site automatically.
 
 The included Vite configuration uses relative asset paths, so the site also works from a project GitHub Pages subdirectory.
 
