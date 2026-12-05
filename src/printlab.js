@@ -590,6 +590,179 @@ function setOriginalSize(i) {
 }
 
 /* ------------------------------------------------------------------ *
+ *  Colour picker (in-page, replaces the OS colour dialog)
+ * ------------------------------------------------------------------ */
+const SWATCHES = ['#111827', '#4b5563', '#9ca3af', '#ffffff', '#dc2626', '#ea580c', '#facc15', '#16a34a', '#0891b2', '#2563eb', '#7c3aed', '#db2777']
+const HEX_RE = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i
+
+/** "#abc" / "abc" / "#aabbcc" → "#aabbcc", or null if invalid. */
+function normHex(v) {
+  const m = HEX_RE.exec(String(v).trim())
+  if (!m) return null
+  let h = m[1].toLowerCase()
+  if (h.length === 3) h = [...h].map((c) => c + c).join('')
+  return '#' + h
+}
+
+function hexToHsv(hex) {
+  const n = parseInt(hex.slice(1), 16)
+  const r = ((n >> 16) & 255) / 255
+  const g = ((n >> 8) & 255) / 255
+  const b = (n & 255) / 255
+  const max = Math.max(r, g, b)
+  const d = max - Math.min(r, g, b)
+  let h = 0
+  if (d) {
+    if (max === r) h = ((g - b) / d) % 6
+    else if (max === g) h = (b - r) / d + 2
+    else h = (r - g) / d + 4
+    h *= 60
+    if (h < 0) h += 360
+  }
+  return { h, s: max ? d / max : 0, v: max }
+}
+
+function hsvToHex({ h, s, v }) {
+  const f = (n) => {
+    const k = (n + h / 60) % 6
+    return v - v * s * Math.max(0, Math.min(k, 4 - k, 1))
+  }
+  const to = (x) => Math.round(x * 255).toString(16).padStart(2, '0')
+  return '#' + to(f(5)) + to(f(3)) + to(f(1))
+}
+
+const pop = document.createElement('div')
+pop.className = 'color-pop'
+pop.hidden = true
+pop.innerHTML = `
+  <div class="cp-sv"><div class="cp-handle cp-sv-handle"></div></div>
+  <div class="cp-hue"><div class="cp-handle cp-hue-handle"></div></div>
+  <div class="cp-row"><span class="cp-preview"></span><input class="cp-hex" type="text" maxlength="7" spellcheck="false" aria-label="Hex colour code"></div>
+  <div class="cp-swatches">${SWATCHES.map((c) => `<button type="button" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>`
+document.body.append(pop)
+let pickerCtx = null // { root, onChange, hsv }
+
+function setFieldColor(root, hex) {
+  root.dataset.color = hex
+  root.querySelector('.color-swatch').style.background = hex
+  const input = root.querySelector('.color-hex')
+  if (input !== document.activeElement) input.value = hex
+}
+
+function paintPicker() {
+  const { h, s, v } = pickerCtx.hsv
+  const hex = hsvToHex(pickerCtx.hsv)
+  pop.querySelector('.cp-sv').style.backgroundColor = `hsl(${h}, 100%, 50%)`
+  Object.assign(pop.querySelector('.cp-sv-handle').style, { left: s * 100 + '%', top: (1 - v) * 100 + '%' })
+  pop.querySelector('.cp-hue-handle').style.left = (h / 360) * 100 + '%'
+  pop.querySelector('.cp-preview').style.background = hex
+  const input = pop.querySelector('.cp-hex')
+  if (input !== document.activeElement) input.value = hex
+}
+
+function emitPicker() {
+  const hex = hsvToHex(pickerCtx.hsv)
+  setFieldColor(pickerCtx.root, hex)
+  pickerCtx.onChange(hex)
+  paintPicker()
+}
+
+function closePicker() {
+  pickerCtx = null
+  pop.hidden = true
+}
+
+function openPicker(root, onChange) {
+  if (pickerCtx && pickerCtx.root === root) return closePicker()
+  pickerCtx = { root, onChange, hsv: hexToHsv(root.dataset.color) }
+  pop.hidden = false
+  paintPicker()
+  const r = root.getBoundingClientRect()
+  const pw = pop.offsetWidth
+  const ph = pop.offsetHeight
+  const left = clamp(r.left, 8, window.innerWidth - pw - 8)
+  const top = r.bottom + 6 + ph > window.innerHeight ? Math.max(8, r.top - ph - 6) : r.bottom + 6
+  Object.assign(pop.style, { left: left + 'px', top: top + 'px' })
+}
+
+function dragOn(el, fn) {
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault()
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur()
+    if (el.setPointerCapture) el.setPointerCapture(e.pointerId)
+    fn(e)
+    const move = (ev) => fn(ev)
+    const up = () => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+  })
+}
+
+dragOn(pop.querySelector('.cp-sv'), (e) => {
+  if (!pickerCtx) return
+  const r = pop.querySelector('.cp-sv').getBoundingClientRect()
+  pickerCtx.hsv.s = clamp((e.clientX - r.left) / r.width, 0, 1)
+  pickerCtx.hsv.v = 1 - clamp((e.clientY - r.top) / r.height, 0, 1)
+  emitPicker()
+})
+dragOn(pop.querySelector('.cp-hue'), (e) => {
+  if (!pickerCtx) return
+  const r = pop.querySelector('.cp-hue').getBoundingClientRect()
+  pickerCtx.hsv.h = clamp((e.clientX - r.left) / r.width, 0, 1) * 360
+  emitPicker()
+})
+pop.querySelector('.cp-hex').addEventListener('input', (e) => {
+  const hex = normHex(e.target.value)
+  if (!hex || !pickerCtx) return
+  pickerCtx.hsv = hexToHsv(hex)
+  emitPicker()
+})
+pop.querySelector('.cp-hex').addEventListener('blur', () => pickerCtx && paintPicker())
+pop.querySelector('.cp-swatches').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b || !pickerCtx) return
+  pickerCtx.hsv = hexToHsv(b.dataset.c)
+  emitPicker()
+})
+pop.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' || e.key === 'Enter') closePicker()
+})
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (pickerCtx && !pop.contains(e.target) && !pickerCtx.root.contains(e.target)) closePicker()
+  },
+  true,
+)
+window.addEventListener('resize', closePicker)
+$('.sidebar').addEventListener('scroll', closePicker)
+
+function colorField(id, label, value) {
+  const v = esc(value)
+  return `<div class="color-label">${label}<div class="color-field" id="${id}" data-color="${v}"><button type="button" class="color-swatch" style="background:${v}" title="Pick colour"></button><input class="color-hex" type="text" value="${v}" maxlength="7" spellcheck="false" aria-label="Hex colour code"></div></div>`
+}
+
+/** Wires a colorField(): swatch opens the picker, the hex input accepts typed codes. */
+function initColorField(root, onChange) {
+  const input = root.querySelector('.color-hex')
+  root.querySelector('.color-swatch').onclick = () => openPicker(root, onChange)
+  input.oninput = () => {
+    const hex = normHex(input.value)
+    if (!hex) return
+    setFieldColor(root, hex)
+    if (pickerCtx && pickerCtx.root === root) {
+      pickerCtx.hsv = hexToHsv(hex)
+      paintPicker()
+    }
+    onChange(hex)
+  }
+  input.onblur = () => (input.value = root.dataset.color)
+}
+
+/* ------------------------------------------------------------------ *
  *  Properties panel
  * ------------------------------------------------------------------ */
 function numField(id, label, value, unit) {
@@ -597,6 +770,7 @@ function numField(id, label, value, unit) {
 }
 
 function renderProperties() {
+  closePicker()
   const item = selected()
   const box = $('#properties')
   if (!item) {
@@ -611,13 +785,13 @@ function renderProperties() {
       item.type === 'text'
         ? `<label>Text<textarea id="ptext"></textarea></label>
            <label>Font<select id="pfamily">${FONTS.map(([n, f]) => `<option value="${esc(f)}" ${f === (item.family || FONTS[0][1]) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-           <div class="props-grid">${numField('pfont', 'Size', item.font, 'px')}<label>Color<input id="pcolor" type="color" value="${esc(item.color)}"></label></div>
+           <div class="props-grid">${numField('pfont', 'Size', item.font, 'px')}${colorField('pcolor', 'Color', item.color)}</div>
            <div class="seg" id="palign">${['left', 'center', 'right'].map((a) => `<button data-align="${a}" class="${(item.align || 'left') === a ? 'active' : ''}">${a[0].toUpperCase() + a.slice(1)}</button>`).join('')}</div>
            <label class="check"><input id="pbold" type="checkbox" ${item.bold ? 'checked' : ''}> Bold</label>
            <h4 class="sub">Border</h4>
            <div class="props-grid">${numField('pbw', 'Width', item.borderW || 0, 'px')}${numField('pbr', 'Radius', item.radius || 0, 'px')}</div>
            <div class="props-grid"><label>Style<select id="pbs">${BORDER_STYLES.map((b) => `<option ${b === (item.borderStyle || 'solid') ? 'selected' : ''}>${b}</option>`).join('')}</select></label>
-             <label>Color<input id="pbc" type="color" value="${esc(item.borderColor || '#111827')}"></label></div>
+             ${colorField('pbc', 'Color', item.borderColor || '#111827')}</div>
            ${numField('ppad', 'Padding', item.pad ?? 4, 'px')}`
         : ''
     }
@@ -658,13 +832,13 @@ function renderProperties() {
     $('#ptext').value = item.text
     $('#ptext').oninput = (e) => ((item.text = e.target.value), renderItems())
     $('#pfont').oninput = (e) => ((item.font = Math.max(1, +e.target.value || 1)), renderItems())
-    $('#pcolor').oninput = (e) => ((item.color = e.target.value), renderItems())
+    initColorField($('#pcolor'), (v) => ((item.color = v), renderItems()))
     $('#pbold').onchange = (e) => ((item.bold = e.target.checked), renderItems())
     $('#pfamily').onchange = (e) => ((item.family = e.target.value), renderItems())
     $('#pbw').oninput = (e) => ((item.borderW = Math.max(0, +e.target.value || 0)), renderItems())
     $('#pbr').oninput = (e) => ((item.radius = Math.max(0, +e.target.value || 0)), renderItems())
     $('#pbs').onchange = (e) => ((item.borderStyle = e.target.value), renderItems())
-    $('#pbc').oninput = (e) => ((item.borderColor = e.target.value), renderItems())
+    initColorField($('#pbc'), (v) => ((item.borderColor = v), renderItems()))
     $('#ppad').oninput = (e) => ((item.pad = Math.max(0, +e.target.value || 0)), renderItems())
     $('#palign').onclick = (e) => {
       const b = e.target.closest('button')
@@ -950,6 +1124,7 @@ area.addEventListener('pointerleave', () => document.querySelectorAll('.cursor-m
 window.addEventListener('keydown', (e) => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return
   if (e.key === 'Escape') {
+    if (pickerCtx) return closePicker()
     $('#exportMenu').classList.remove('open')
     select(null)
     return
@@ -1148,6 +1323,13 @@ $('#exportBtn').onclick = (e) => {
 }
 document.addEventListener('click', () => menu.classList.remove('open'))
 
+/** "2026-12-05_14-32" (local time, hours and minutes) */
+function timestamp() {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}`
+}
+
 function download(href, name) {
   const a = document.createElement('a')
   a.href = href
@@ -1187,14 +1369,14 @@ document.querySelectorAll('[data-export]').forEach((b) => {
       if (b.dataset.export === 'png') {
         const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'))
         const url = URL.createObjectURL(blob)
-        download(url, 'print-layout.png')
+        download(url, `print-layout_${timestamp()}.png`)
         setTimeout(() => URL.revokeObjectURL(url), 5000)
       } else {
         const { jsPDF } = await import('jspdf')
         const s = pageSize()
         const pdf = new jsPDF({ orientation: s.w > s.h ? 'l' : 'p', unit: 'mm', format: [s.wmm, s.hmm], compress: true })
         pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, s.wmm, s.hmm, undefined, 'FAST')
-        pdf.save('print-layout.pdf')
+        pdf.save(`print-layout_${timestamp()}.pdf`)
       }
     } catch (err) {
       console.error(err)

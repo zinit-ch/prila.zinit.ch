@@ -8,6 +8,8 @@ A browser-based print layout editor for arranging images, PDFs, preset labels, t
 - Resize, move, rotate (Shift = 15° steps), duplicate, delete and crop objects directly on the page
 - Zoom (buttons, slider, Ctrl/Cmd + mouse wheel, Fit)
 - Add text (font, size, colour, bold, alignment, border with style/radius/padding), TOP, and FRAGILE presets
+- Built-in colour picker (saturation/hue, swatches, hex input) for text and border colours
+- Exported files are named `print-layout_YYYY-MM-DD_HH-mm.pdf/png`
 - Layers panel on the right: select, show/hide, delete and drag to reorder
 - Show imported images/PDFs at original size and scale them from 1–100 % (PDFs = true page size, images = 96 dpi)
 - A4 default with A5 and Letter formats plus portrait/landscape orientation
