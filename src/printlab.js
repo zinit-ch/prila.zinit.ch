@@ -3,6 +3,9 @@ import './editor.css'
 /* ------------------------------------------------------------------ *
  *  Constants & state
  * ------------------------------------------------------------------ */
+// injected at build time by vite.config.js (latest git tag)
+const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'
+
 const MM = 3 // internal editor pixels per millimetre
 const CSS_PX_PER_MM = 96 / 25.4 // real CSS pixels per millimetre (used for printing)
 const RULER = 44 // ruler thickness in px (keep in sync with --ruler in editor.css)
@@ -45,7 +48,7 @@ const pct = (n) => Math.round(n * 1000) / 10
  * ------------------------------------------------------------------ */
 $('#app').innerHTML = `
 <header class="topbar">
-  <div class="brand"><span class="brand-mark">P</span><strong>PrintLab</strong></div>
+  <div class="brand"><span class="brand-mark">P</span><strong>PrintLab</strong><span class="version" title="Version">${APP_VERSION}</span></div>
   <div class="top-actions">
     <button id="printBtn" class="ghost">Print</button>
     <button id="exportBtn" class="primary">Export ▾</button>

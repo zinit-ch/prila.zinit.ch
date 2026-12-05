@@ -54,6 +54,17 @@ The deployable static files are generated in `dist/`.
 
 The included Vite configuration uses relative asset paths, so the site also works from a project GitHub Pages subdirectory.
 
+## Versioning
+
+The version badge next to the logo shows the latest Git tag (`git describe --tags`). To release a version:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The workflow also runs on `v*` tags. A commit after a tag shows as e.g. `v1.0.0-3-gabc1234`; without any tag the short commit hash is shown, and local builds without Git show `dev`. If a tag push does not deploy, allow tags in **Settings → Environments → github-pages → Deployment branches and tags**.
+
 ## Browser support
 
 Modern Chromium, Firefox, Edge, and Safari browsers are supported. PDF imports render the first page locally; no files are uploaded to a server.
