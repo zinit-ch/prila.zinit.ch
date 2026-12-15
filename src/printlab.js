@@ -160,6 +160,7 @@ function applySize() {
   renderGuides()
   renderLayout()
   renderGrid()
+  renderSelection()
 }
 
 /** Sizes the scrollable stage so the scaled page always fits and can be scrolled to. */
@@ -392,26 +393,83 @@ function buildItem(item) {
   } else if (item.type === 'image') {
     const c = item.crop || FULL
     if (item.cropping) {
-      const corners = ['tl', 'tr', 'bl', 'br', 't', 'b', 'l', 'r'].map((k) => `<span class="crop-handle" data-corner="${k}"></span>`).join('')
-      el.innerHTML = `<div class="image-window crop-editor"><img class="crop-source" src="${item.src}" draggable="false"><img class="crop-bright" src="${item.src}" draggable="false"><div class="crop-selection">${corners}</div></div>`
+      el.innerHTML = `<div class="image-window crop-editor"><img class="crop-source" src="${item.src}" draggable="false"><img class="crop-bright" src="${item.src}" draggable="false"><div class="crop-selection"></div></div>`
     } else {
       el.innerHTML = `<div class="image-window"><img src="${item.src}" draggable="false" style="width:${100 / c.w}%;height:${100 / c.h}%;left:${(-c.x / c.w) * 100}%;top:${(-c.y / c.h) * 100}%"></div>`
     }
   }
 
-  if (item.id === state.selected) {
-    el.insertAdjacentHTML(
-      'beforeend',
-      ['tl', 'tr', 'bl', 'br'].map((k) => `<span class="handle" data-corner="${k}"></span>`).join('') + '<span class="rotate-handle"></span>',
-    )
-  }
   placeEl(el, item)
   return el
+}
+
+/* ---------- Selection handles ----------
+ * Handles live in an overlay on top of the page (not inside the items), at the item's world
+ * positions but clamped into the page. So they stay reachable when an object is larger than the page,
+ * they keep a constant on-screen size at any zoom, and their cursors follow the object's rotation. */
+const RESIZE_CORNERS = { tl: [-1, -1], tr: [1, -1], bl: [-1, 1], br: [1, 1] }
+const CROP_HANDLES = { tl: [0, 0], t: [0.5, 0], tr: [1, 0], l: [0, 0.5], r: [1, 0.5], bl: [0, 1], b: [0.5, 1], br: [1, 1] }
+const DIR_ANGLE = { tl: 225, tr: 315, bl: 135, br: 45, t: 270, b: 90, l: 180, r: 0 } // direction each handle points to (0° = east, clockwise)
+
+function resizeCursor(key, rotation) {
+  const a = (((DIR_ANGLE[key] + rotation) % 360) + 360) % 360
+  return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][Math.round(a / 45) % 4]
+}
+
+function renderSelection() {
+  const item = selected()
+  const key = item && !item.hidden ? item.id + (item.cropping ? ':crop' : '') : ''
+  let ov = page.querySelector('.sel-overlay')
+  if (!key) {
+    if (ov) ov.remove()
+    return
+  }
+  if (!ov || ov.dataset.key !== key) {
+    if (ov) ov.remove()
+    ov = document.createElement('div')
+    ov.className = 'sel-overlay'
+    ov.dataset.id = item.id
+    ov.dataset.key = key
+    ov.innerHTML = item.cropping
+      ? Object.keys(CROP_HANDLES).map((k) => `<span class="crop-handle" data-corner="${k}"></span>`).join('')
+      : Object.keys(RESIZE_CORNERS).map((k) => `<span class="handle" data-corner="${k}"></span>`).join('') + '<span class="rotate-handle"></span>'
+    page.append(ov)
+  }
+  positionSelection(ov, item)
+}
+
+function positionSelection(ov, item) {
+  const s = pageSize()
+  const m = 10 / state.zoom // keep handles fully inside the page
+  const rot = item.r || 0
+  const a = (rot * Math.PI) / 180
+  const cos = Math.cos(a)
+  const sin = Math.sin(a)
+  const cx = item.x + item.w / 2
+  const cy = item.y + item.h / 2
+  const place = (el, lx, ly) => {
+    el.style.left = clamp(cx + cos * lx - sin * ly, m, Math.max(m, s.w - m)) + 'px'
+    el.style.top = clamp(cy + sin * lx + cos * ly, m, Math.max(m, s.h - m)) + 'px'
+  }
+  const c = item.crop || FULL
+  ov.querySelectorAll('.handle').forEach((el) => {
+    const [fx, fy] = RESIZE_CORNERS[el.dataset.corner]
+    place(el, (fx * item.w) / 2, (fy * item.h) / 2)
+    el.style.cursor = resizeCursor(el.dataset.corner, rot)
+  })
+  ov.querySelectorAll('.crop-handle').forEach((el) => {
+    const [fx, fy] = CROP_HANDLES[el.dataset.corner]
+    place(el, (c.x + fx * c.w - 0.5) * item.w, (c.y + fy * c.h - 0.5) * item.h)
+    el.style.cursor = resizeCursor(el.dataset.corner, rot)
+  })
+  const rh = ov.querySelector('.rotate-handle')
+  if (rh) place(rh, 0, -item.h / 2 - 30 / state.zoom)
 }
 
 function renderItems() {
   page.querySelectorAll('.canvas-item').forEach((e) => e.remove())
   for (const item of state.items) page.append(buildItem(item))
+  renderSelection()
   renderLayers()
 }
 
@@ -482,6 +540,7 @@ function renderLayers() {
 function updateDraggedElement(item) {
   const el = page.querySelector(`.canvas-item[data-id="${item.id}"]`)
   if (el) placeEl(el, item)
+  renderSelection()
   syncProps(item)
 }
 
@@ -941,20 +1000,21 @@ page.addEventListener('pointerdown', (e) => {
     return
   }
   const el = e.target.closest('.canvas-item')
-  if (!el) {
+  const ov = e.target.closest('.sel-overlay')
+  const id = el ? el.dataset.id : ov ? ov.dataset.id : null
+  const item = id && byId(id)
+  if (!item) {
     select(null)
     return
   }
-  const item = byId(el.dataset.id)
-  if (!item) return
 
   // read everything we need from the event target *before* a selection change re-renders the DOM
   const handle = e.target.closest('.handle')
   const cropHandle = e.target.closest('.crop-handle')
   const cropMove = !cropHandle && e.target.closest('.crop-selection')
   const rotate = e.target.closest('.rotate-handle')
-  const rect = el.getBoundingClientRect()
-  const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  const pr = page.getBoundingClientRect()
+  const center = { x: pr.left + (item.x + item.w / 2) * state.zoom, y: pr.top + (item.y + item.h / 2) * state.zoom }
   select(item.id)
 
   const base = {
@@ -1181,10 +1241,12 @@ document.querySelectorAll('[data-unit]').forEach(
 function setZoom(z) {
   state.zoom = clamp(z, 0.25, 3)
   shell.style.transform = `scale(${state.zoom})`
+  shell.style.setProperty('--hz', 1 / state.zoom) // handles keep a constant on-screen size
   $('#zoomLabel').textContent = Math.round(state.zoom * 100) + '%'
   $('#zoomRange').value = Math.round(state.zoom * 100)
   layoutStage()
   renderRulers()
+  renderSelection()
 }
 
 function zoomToFit() {
@@ -1347,7 +1409,7 @@ async function renderCanvas() {
   const clone = page.cloneNode(true)
   clone.removeAttribute('id')
   clone.classList.remove('grid-visible')
-  clone.querySelectorAll('.guide,.layout-line,.layout-label,.handle,.rotate-handle').forEach((e) => e.remove())
+  clone.querySelectorAll('.guide,.layout-line,.layout-label,.sel-overlay').forEach((e) => e.remove())
   clone.querySelectorAll('.selected').forEach((e) => e.classList.remove('selected'))
   holder.append(clone)
   document.body.append(holder)
