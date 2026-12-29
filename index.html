@@ -87,9 +87,9 @@
           <div class="field"><span>Durchsichtigkeit</span>
             <div class="scale-row"><input id="gridAlphaRange" type="range" min="0" max="95" aria-label="Durchsichtigkeit" /><span class="field-unit"><input id="gridAlpha" type="number" inputmode="numeric" min="0" max="95" step="5" aria-label="Durchsichtigkeit in Prozent" /><b>%</b><span class="spin"><button type="button" tabindex="-1" data-spin="1" aria-label="Erhöhen"></button><button type="button" tabindex="-1" data-spin="-1" aria-label="Verringern"></button></span></span></div>
           </div>
-          <label class="field"><span>Ebene</span>
-            <select id="gridLevel"><option value="back">Hinter allen Objekten</option><option value="between" disabled>Zwischen den Objekten</option><option value="front">Vor allen Objekten</option></select>
-          </label>
+          <div class="field"><span>Ebene</span>
+            <div class="seg seg-half" id="gridLevel" role="group" aria-label="Ebene des Rasters"><button type="button" data-level="back" title="Hinter allen Objekten">Hinten</button><button type="button" data-level="front" title="Vor allen Objekten">Vorne</button></div>
+          </div>
           <label class="check check-gap" title="Gilt für Drucken, PDF und PNG"><input id="printGrid" type="checkbox" /> Raster drucken und exportieren</label>
           <div class="label">Hilfslinien</div>
           <div class="grid2">
