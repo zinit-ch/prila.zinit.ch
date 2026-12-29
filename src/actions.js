@@ -1,5 +1,5 @@
 /* Operations on objects that involve both the page and the panels. */
-import { byId, endCrop, selected, startCrop, state, uid } from './core.js'
+import { GRID_FRONT, endCrop, getStack, selected, setStack, startCrop, state, uid } from './core.js'
 import { renderLayers, renderProperties } from './panels.js'
 import { markSelected, renderItem, renderItems } from './render.js'
 
@@ -23,7 +23,7 @@ export function addItem(item) {
 }
 
 export function removeItem(item) {
-  state.items = state.items.filter((i) => i !== item)
+  setStack(getStack().filter((i) => i !== item))
   if (state.selected === item.id) state.selected = null
   renderItems()
   renderProperties()
@@ -34,13 +34,19 @@ export function duplicateItem(item) {
   addItem({ ...structuredClone(item), id: uid(), x: item.x + 20, y: item.y + 20 })
 }
 
-/** Moves an object to a position in the stacking order (0 = back). */
-export function reorderItem(id, index) {
-  const item = byId(id)
-  if (!item) return
-  state.items = state.items.filter((i) => i !== item)
-  state.items.splice(index, 0, item)
+/** Moves an object, or the grid ('grid'), to a position in the stacking order (0 = back). */
+export function reorder(entry, index) {
+  const stack = getStack().filter((e) => e !== entry)
+  stack.splice(index, 0, entry)
+  setStack(stack)
   renderItems()
+}
+
+/** Brings an object in front of or behind all others; a grid at that edge keeps its place there. */
+export function moveToEdge(item, front) {
+  const { level } = state.grid
+  const gridAtEdge = front ? level >= GRID_FRONT : level === 0
+  reorder(item, front ? state.items.length - (gridAtEdge ? 1 : 0) : gridAtEdge ? 1 : 0)
 }
 
 export function toggleCrop(item) {

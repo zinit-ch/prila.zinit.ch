@@ -19,7 +19,7 @@ A browser-based print layout editor for arranging images, PDFs, preset labels, t
 - A4 default with A5 and Letter formats plus portrait/landscape orientation
 - A4 split layouts for two A5 or four A6 blocks
 - Top and left rulers in millimetres or pixels (96 dpi)
-- Adjustable grid, grid visibility, and grid snapping
+- Grid with adjustable size, colour, transparency and layer (behind, in front of or between objects), optionally printed and exported; grid snapping
 - Guides: drag down from the top ruler for horizontal lines, right from the left ruler for vertical lines; drag them back onto the ruler to remove. Objects and guides snap to guides, page centre and layout lines
 - Exact guide positions in the sidebar
 - Export to PNG or PDF, or print directly

@@ -165,9 +165,10 @@ async function renderCanvas() {
   holder.style.cssText = 'position:fixed;left:-100000px;top:0;'
   const clone = page.cloneNode(true)
   clone.removeAttribute('id')
-  clone.classList.remove('grid-visible')
-  clone.querySelectorAll('.guide,.layout-line,.layout-label,.sel-overlay').forEach((e) => e.remove())
+  clone.querySelectorAll('.guide,.layout-line,.layout-label,.sel-overlay,.grid-layer:not(.printable)').forEach((e) => e.remove())
   clone.querySelectorAll('.selected').forEach((e) => e.classList.remove('selected'))
+  // printed line width instead of the screen hairline from style.css
+  clone.querySelectorAll('.grid-layer path').forEach((e) => (e.style.strokeWidth = e.getAttribute('stroke-width')))
   holder.append(clone)
   document.body.append(holder)
   try {

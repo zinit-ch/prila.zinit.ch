@@ -77,6 +77,7 @@ export function showPanel(name) {
     s.classList.toggle('open', !!s.querySelector('.card.open'))
     if (s.classList.contains('open')) s.scrollTop = 0
   })
+  $('.card.open')?.scrollIntoView({ block: 'nearest' }) // desktop: all cards are visible at once
   document.querySelectorAll('[data-tab]').forEach((b) => {
     b.classList.toggle('active', b.dataset.tab === name)
     b.setAttribute('aria-expanded', b.dataset.tab === name)

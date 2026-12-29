@@ -83,6 +83,14 @@
           <label class="field"><span>Rastergrösse</span>
             <span class="field-unit"><input id="gridSize" type="number" inputmode="decimal" min="1" step="any" value="10" /><b id="gridUnit">mm</b><span class="spin"><button type="button" tabindex="-1" data-spin="1" aria-label="Erhöhen"></button><button type="button" tabindex="-1" data-spin="-1" aria-label="Verringern"></button></span></span>
           </label>
+          <div id="gridColorBox"></div>
+          <div class="field"><span>Durchsichtigkeit</span>
+            <div class="scale-row"><input id="gridAlphaRange" type="range" min="0" max="95" aria-label="Durchsichtigkeit" /><span class="field-unit"><input id="gridAlpha" type="number" inputmode="numeric" min="0" max="95" step="5" aria-label="Durchsichtigkeit in Prozent" /><b>%</b><span class="spin"><button type="button" tabindex="-1" data-spin="1" aria-label="Erhöhen"></button><button type="button" tabindex="-1" data-spin="-1" aria-label="Verringern"></button></span></span></div>
+          </div>
+          <label class="field"><span>Ebene</span>
+            <select id="gridLevel"><option value="back">Hinter allen Objekten</option><option value="between" disabled>Zwischen den Objekten</option><option value="front">Vor allen Objekten</option></select>
+          </label>
+          <label class="check check-gap" title="Gilt für Drucken, PDF und PNG"><input id="printGrid" type="checkbox" /> Raster drucken und exportieren</label>
           <div class="label">Hilfslinien</div>
           <div class="grid2">
             <button type="button" class="btn small" id="addGuideX">+ Vertikal</button>
