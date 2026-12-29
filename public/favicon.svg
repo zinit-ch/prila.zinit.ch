@@ -1,1 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="20" fill="#5966d9"/><text x="50" y="69" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="60" fill="#fff">P</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PrintLab Logo">
+  <defs>
+    <linearGradient id="prila-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1e1b4b"/>
+      <stop offset="1" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="prila-accent" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#a78bfa"/>
+      <stop offset="0.55" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#prila-bg)"/>
+  <g fill="url(#prila-accent)">
+    <!-- Blatt -->
+    <path fill-rule="evenodd" d="M19 8h26a6 6 0 0 1 6 6v36a6 6 0 0 1-6 6H19a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6Zm1 5a2 2 0 0 0-2 2v34a2 2 0 0 0 2 2h24a2 2 0 0 0 2-2V15a2 2 0 0 0-2-2Z"/>
+    <!-- Layoutblöcke -->
+    <rect x="22" y="17" width="20" height="13" rx="2.5"/>
+    <rect x="22" y="34" width="8.5" height="13" rx="2.5"/>
+    <rect x="33.5" y="34" width="8.5" height="5" rx="2"/>
+  </g>
+  <rect x="33.5" y="42" width="8.5" height="5" rx="2.5" fill="#22d3ee"/>
+</svg>
