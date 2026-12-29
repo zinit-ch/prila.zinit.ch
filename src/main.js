@@ -1,25 +1,19 @@
 /* Entry point: connects the controls to the editor. */
-import { $, byId, fromUnit, pageSize, state, toUnit } from './core.js'
+import { $, byId, pageSize, state } from './core.js'
 import { finishCrops } from './actions.js'
 import { addLabel, addText, exportPage, importFiles } from './files.js'
 import { hasUnsavedWork, initHistory, redo, undo } from './history.js'
 import { isDragging } from './interaction.js'
-import { renderGuideList, renderProperties } from './panels.js'
-import { applyPage, renderGrid, renderGuides, renderItems, renderLayout, renderRulers, setZoom, zoomToFit } from './render.js'
+import { bindGridPanel, renderGuideList, renderProperties, syncGridPanel } from './panels.js'
+import { applyPage, renderGuides, renderItems, renderLayout, renderRulers, setZoom, zoomToFit } from './render.js'
 import { initSpinners, initTabs, initTheme, showPanel } from './ui.js'
 
 /* ---------- Page, grid & guides ---------- */
 $('#pagePreset').onchange = (e) => ((state.format = e.target.value), applyPage())
 $('#orientation').onchange = (e) => ((state.orientation = e.target.value), applyPage())
 $('#layoutPreset').onchange = (e) => ((state.layout = e.target.value), applyPage())
-$('#showGrid').onchange = (e) => ((state.showGrid = e.target.checked), renderGrid())
+bindGridPanel()
 $('#snapGrid').onchange = (e) => (state.snap = e.target.checked)
-$('#gridSize').oninput = (e) => {
-  const v = +e.target.value
-  if (!(v > 0)) return
-  state.gridPx = Math.max(2, fromUnit(v))
-  renderGrid()
-}
 $('#addGuideX').onclick = () => (state.guidesX.push(pageSize().w / 2), renderGuides())
 $('#addGuideY').onclick = () => (state.guidesY.push(pageSize().h / 2), renderGuides())
 
@@ -30,7 +24,7 @@ unitButtons.forEach((b) => {
     state.unit = b.dataset.unit
     unitButtons.forEach((x) => x.classList.toggle('active', x === b))
     $('#gridUnit').textContent = state.unit
-    $('#gridSize').value = toUnit(state.gridPx)
+    syncGridPanel()
     renderRulers()
     renderGuideList()
     renderProperties()

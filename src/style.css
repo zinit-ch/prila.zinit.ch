@@ -135,8 +135,9 @@ select:disabled { opacity: .5; }
 input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); }
 input[type=range]:focus { box-shadow: none; }
 input[type=checkbox] { flex: none; accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.check:has(:disabled) { opacity: .5; }
 .check { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; user-select: none; }
-#properties .check { margin-top: 8px; }
+#properties .check, .check-gap { margin-top: 8px; }
 .field-unit, .color-field { display: flex; align-items: center; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
 .field-unit input[type=number], .color-field input[type=text] { flex: 1; height: 100%; border: 0; box-shadow: none; background: none; }
 .field-unit input { appearance: textfield; padding: 0 2px 0 9px; }
@@ -153,7 +154,7 @@ input[type=checkbox] { flex: none; accent-color: var(--accent); width: 16px; hei
 .color-swatch { flex: none; width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(127, 127, 127, .4); cursor: pointer; padding: 0; }
 .hint, .empty { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
 .empty { margin: 0; }
-#layerList .empty { margin: 0 6px; }
+#layerList .empty { margin: 0 6px 6px; }
 
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .seg button {
@@ -249,11 +250,8 @@ input.cp-hex { flex: 1; height: 34px; font-family: ui-monospace, SFMono-Regular,
 
 .page-shell { grid-area: 2 / 2; position: absolute; transform-origin: 0 0; box-shadow: 0 6px 28px rgba(17, 24, 39, .18); }
 .page { position: relative; background: #fff; color: #111; overflow: hidden; line-height: 1.2; }
-.page.grid-visible {
-  --gl: calc(1px * var(--hz, 1));
-  background-image: linear-gradient(to right, #c9cfe0aa var(--gl), transparent var(--gl)), linear-gradient(to bottom, #c9cfe0aa var(--gl), transparent var(--gl));
-  background-size: var(--grid-size) var(--grid-size);
-}
+.grid-layer { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
+.grid-layer path { stroke-width: calc(1px * var(--hz, 1)); }
 
 /* ---------- Guides & layout lines ---------- */
 .guide { --hit: calc(11px * var(--hz, 1)); --thin: calc(1.5px * var(--hz, 1)); position: absolute; z-index: 8; }
@@ -405,7 +403,8 @@ input.cp-hex { flex: 1; height: 34px; font-family: ui-monospace, SFMono-Regular,
   .canvas-area { overflow: visible; background: #fff; }
   .stage { position: static; width: auto !important; height: auto !important; }
   .page-shell { position: relative; left: 0 !important; top: 0 !important; transform: none !important; box-shadow: none; overflow: hidden; width: var(--pw) !important; height: var(--ph) !important; }
-  .page { transform: scale(var(--ps)); transform-origin: 0 0; background-image: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .guide, .layout-line, .layout-label, .sel-overlay, .crop-selection { display: none !important; }
+  .page { transform: scale(var(--ps)); transform-origin: 0 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .grid-layer path { stroke-width: .6px; }
+  .guide, .layout-line, .layout-label, .sel-overlay, .crop-selection, .grid-layer:not(.printable) { display: none !important; }
   .canvas-item { outline: none !important; }
 }

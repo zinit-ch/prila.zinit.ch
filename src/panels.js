@@ -1,10 +1,10 @@
 /* Side panels: guide list, layers and object properties. */
-import { $, BORDER_STYLES, FONTS, FULL, MIN_CROP, clamp, esc, fromUnit, guidesOf, pageSize, round, scalePct, selected, setCrop, setOriginalSize, setScale, state, toUnit } from './core.js'
-import { duplicateItem, removeItem, reorderItem, select, toggleCrop } from './actions.js'
-import { closePicker, colorField, initColorField } from './color-picker.js'
+import { $, BORDER_STYLES, FONTS, FULL, GRID_FRONT, MIN_CROP, clamp, esc, fromUnit, getStack, guidesOf, pageSize, round, scalePct, selected, setCrop, setOriginalSize, setScale, state, toUnit } from './core.js'
+import { duplicateItem, moveToEdge, removeItem, reorder, select, toggleCrop } from './actions.js'
+import { closePicker, colorField, initColorField, setFieldColor } from './color-picker.js'
 import { changePdfPage } from './files.js'
-import { moveGuide, moveItem, renderGuides, renderItem, renderItems } from './render.js'
-import { SPIN } from './ui.js'
+import { moveGuide, moveItem, renderGrid, renderGuides, renderItem, renderItems } from './render.js'
+import { SPIN, showPanel } from './ui.js'
 
 const pct = (n) => round(n * 100, 1)
 
@@ -39,13 +39,57 @@ export function syncGuideRow(axis, index) {
   if (input && input !== document.activeElement) input.value = toUnit(guidesOf(axis)[index])
 }
 
+/* ---------- Grid ---------- */
+export function bindGridPanel() {
+  const { grid } = state
+  $('#gridColorBox').innerHTML = colorField('gridColor', 'Farbe', grid.color)
+  // read state.grid on every change: undo replaces the object
+  const set = (key, value) => {
+    state.grid[key] = value
+    renderGrid()
+  }
+  initColorField($('#gridColor'), (v) => set('color', v))
+  $('#showGrid').onchange = (e) => {
+    set('show', e.target.checked)
+    renderLayers()
+  }
+  $('#printGrid').onchange = (e) => set('print', e.target.checked)
+  $('#gridSize').oninput = (e) => +e.target.value > 0 && set('px', Math.max(2, fromUnit(+e.target.value)))
+  $('#gridLevel').onchange = (e) => {
+    set('level', e.target.value === 'front' ? GRID_FRONT : 0)
+    renderLayers()
+  }
+  const transparency = (e) => e.target.value !== '' && set('opacity', 1 - clamp(+e.target.value, 0, 95) / 100)
+  $('#gridAlphaRange').oninput = transparency
+  $('#gridAlpha').oninput = transparency
+}
+
+/** Shows the grid settings in the panel (without touching the focused input). */
+export function syncGridPanel() {
+  const { show, print, px, color, opacity, level } = state.grid
+  const set = (id, v) => $(id) !== document.activeElement && ($(id).value = v)
+  $('#showGrid').checked = show
+  $('#printGrid').checked = print
+  $('#printGrid').disabled = !show
+  $('#gridUnit').textContent = state.unit
+  set('#gridSize', toUnit(px))
+  const alpha = Math.round((1 - opacity) * 100)
+  set('#gridAlphaRange', alpha)
+  set('#gridAlpha', alpha)
+  setFieldColor($('#gridColor'), color)
+  const place = level === 0 ? 'back' : level >= state.items.length ? 'front' : 'between'
+  $('#gridLevel [value=between]').hidden = place !== 'between'
+  $('#gridLevel').value = place
+}
+
 /* ---------- Layers ---------- */
-const LAYER_ICONS = { text: 'T', top: '↑', fragile: '◇' }
+const LAYER_ICONS = { text: 'T', top: '↑', fragile: '◇', grid: '#' }
 const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>'
 const EYE_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM4 20 20 4"/></svg>'
-let layerDragId = null
+let layerDrag = null
 
 function layerName(item) {
+  if (item.type === 'grid') return 'Raster'
   if (item.type === 'text') return item.text.trim().split('\n')[0].slice(0, 40) || 'Text'
   if (item.type === 'image') return item.name || 'Bild'
   return item.type === 'top' ? 'TOP' : 'FRAGILE'
@@ -53,17 +97,16 @@ function layerName(item) {
 
 export function renderLayers() {
   const list = $('#layerList')
-  if (!state.items.length) {
-    list.innerHTML = '<p class="empty">Noch keine Objekte</p>'
-    return
-  }
-  list.replaceChildren(...[...state.items].reverse().map(layerRow))
+  list.replaceChildren(...getStack().map(layerRow).reverse())
+  if (!state.items.length) list.insertAdjacentHTML('afterbegin', '<p class="empty">Noch keine Objekte</p>')
 }
 
-function layerRow(item) {
+/** One row for an object or for the grid, which has no delete button and opens its own panel. */
+function layerRow(entry, index, stack) {
   const row = document.createElement('div')
-  const index = state.items.indexOf(item)
-  const isSelected = item.id === state.selected
+  const isGrid = entry === 'grid'
+  const item = isGrid ? { id: 'grid', type: 'grid', hidden: !state.grid.show } : entry
+  const isSelected = !isGrid && item.id === state.selected
   row.className = 'layer-row' + (isSelected ? ' selected' : '') + (item.hidden ? ' is-hidden' : '')
   row.dataset.id = item.id
   row.draggable = true
@@ -72,40 +115,45 @@ function layerRow(item) {
   row.innerHTML =
     btn('eye', item.hidden ? 'Einblenden' : 'Ausblenden', item.hidden ? EYE_OFF : EYE) +
     `${thumb}<button type="button" class="layer-name">${esc(layerName(item))}</button>` +
-    (isSelected ? btn('up', 'Nach vorne', '↑', index === state.items.length - 1) + btn('down', 'Nach hinten', '↓', index === 0) : '') +
-    btn('del', 'Löschen', '×')
+    (isSelected || isGrid ? btn('up', 'Nach vorne', '↑', index === stack.length - 1) + btn('down', 'Nach hinten', '↓', index === 0) : '') +
+    (isGrid ? '' : btn('del', 'Löschen', '×'))
 
   const actions = {
-    eye: () => ((item.hidden = !item.hidden), renderItems()),
-    up: () => reorderItem(item.id, index + 1),
-    down: () => reorderItem(item.id, index - 1),
+    eye: () => {
+      if (isGrid) state.grid.show = !state.grid.show
+      else item.hidden = !item.hidden
+      renderItems()
+    },
+    up: () => reorder(entry, index + 1),
+    down: () => reorder(entry, index - 1),
     del: () => removeItem(item),
   }
   row.onclick = (e) => {
     const b = e.target.closest('[data-act]')
     if (b) actions[b.dataset.act]()
+    else if (isGrid) showPanel('grid')
     else select(item.id)
   }
   row.ondragstart = (e) => {
-    layerDragId = item.id
+    layerDrag = entry
     e.dataTransfer.effectAllowed = 'move'
     e.dataTransfer.setData('text/plain', item.id)
   }
   row.ondragover = (e) => {
-    if (!layerDragId) return
+    if (!layerDrag) return
     e.preventDefault()
     row.classList.add('drop-target')
   }
   row.ondragleave = () => row.classList.remove('drop-target')
   row.ondrop = (e) => {
-    if (!layerDragId) return
+    if (!layerDrag) return
     e.preventDefault()
     row.classList.remove('drop-target')
-    if (layerDragId !== item.id) reorderItem(layerDragId, index)
-    layerDragId = null
+    if (layerDrag !== entry) reorder(layerDrag, index)
+    layerDrag = null
   }
   row.ondragend = () => {
-    layerDragId = null
+    layerDrag = null
     row.classList.remove('drop-target')
   }
   return row
@@ -210,8 +258,8 @@ export function renderProperties() {
   if (item.type === 'image') bindImage(item, onNum)
 
   $('#dupBtn').onclick = () => duplicateItem(item)
-  $('#frontBtn').onclick = () => reorderItem(item.id, state.items.length - 1)
-  $('#backBtn').onclick = () => reorderItem(item.id, 0)
+  $('#frontBtn').onclick = () => moveToEdge(item, true)
+  $('#backBtn').onclick = () => moveToEdge(item, false)
   $('#deleteBtn').onclick = () => removeItem(item)
 }
 

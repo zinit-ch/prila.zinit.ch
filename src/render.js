@@ -1,7 +1,7 @@
 /* Draws the work area: page, rulers, zoom, guides, objects and the selection overlay. */
-import { $, CSS_PX_PER_MM, FONTS, FULL, PT, clamp, esc, fromUnit, guidesOf, layoutTargets, pageSize, selected, state, toUnit } from './core.js'
+import { $, CSS_PX_PER_MM, FONTS, FULL, MM, PT, clamp, esc, fromUnit, guidesOf, layoutTargets, pageSize, round, selected, state, toUnit } from './core.js'
 import { queueCommit } from './history.js'
-import { renderGuideList, renderLayers, syncGuideRow } from './panels.js'
+import { renderGuideList, renderLayers, syncGridPanel, syncGuideRow } from './panels.js'
 
 export const page = $('#page')
 export const area = $('#canvasArea')
@@ -11,6 +11,7 @@ const printStyle = document.createElement('style')
 document.head.append(printStyle)
 
 export const RULER = 32 // ruler thickness in px (keep in sync with --ruler in style.css)
+const GRID_LINE = 0.2 * MM // width of printed grid lines
 const MIN_ZOOM = 0.1
 const MAX_ZOOM = 3
 let autoFit = true // refit when the window changes, until the user zooms manually
@@ -93,8 +94,21 @@ function buildTicks(ruler, length, axis, offset) {
 export const renderRulers = layoutStage
 
 export function renderGrid() {
-  page.classList.toggle('grid-visible', state.showGrid)
-  page.style.setProperty('--grid-size', state.gridPx + 'px')
+  page.querySelector('.grid-layer')?.remove()
+  const { show, print, px, color, opacity, level } = state.grid
+  const s = pageSize()
+  if (show) {
+    let d = ''
+    for (let x = px; x < s.w - 0.01; x += px) d += `M${round(x, 3)} 0V${s.h}`
+    for (let y = px; y < s.h - 0.01; y += px) d += `M0 ${round(y, 3)}H${s.w}`
+    // one path, so crossings are not darker; the width attribute applies on paper, style.css overrides it on screen
+    const html = `<svg xmlns="http://www.w3.org/2000/svg" class="grid-layer ${print ? 'printable' : ''}" width="${s.w}" height="${s.h}" viewBox="0 0 ${s.w} ${s.h}" aria-hidden="true"><path d="${d}" fill="none" stroke="${esc(color)}" stroke-opacity="${opacity}" stroke-width="${GRID_LINE}"/></svg>`
+    const above = page.querySelectorAll('.canvas-item')[level]
+    if (above) above.insertAdjacentHTML('beforebegin', html)
+    else page.insertAdjacentHTML('beforeend', html)
+  }
+  syncGridPanel()
+  queueCommit()
 }
 
 /* ---------- Zoom ---------- */
@@ -244,6 +258,7 @@ const itemEl = (id) => page.querySelector(`.canvas-item[data-id="${id}"]`)
 export function renderItems() {
   page.querySelectorAll('.canvas-item').forEach((e) => e.remove())
   page.append(...state.items.map(buildItem))
+  renderGrid()
   renderSelection()
   renderLayers()
   queueCommit()

@@ -19,15 +19,17 @@ export const FONTS = [
 ]
 export const BORDER_STYLES = [['solid', 'Linie'], ['dashed', 'Gestrichelt'], ['dotted', 'Gepunktet'], ['double', 'Doppelt']]
 
+export const GRID_FRONT = 1e6
+
 export const state = {
   format: 'A4',
   orientation: 'portrait',
   layout: 'none',
   unit: 'mm',
   zoom: 0.78,
-  showGrid: true,
   snap: true,
-  gridPx: 10 * MM,
+  // level = number of objects below the grid; GRID_FRONT keeps it above objects added later
+  grid: { show: true, print: false, px: 10 * MM, color: '#c9cfe0', opacity: 0.7, level: 0 },
   items: [], // back to front
   guidesX: [], // vertical guide lines (x positions)
   guidesY: [], // horizontal guide lines (y positions)
@@ -42,6 +44,20 @@ export const round = (n, digits = 2) => +n.toFixed(digits)
 
 export const byId = (id) => state.items.find((i) => i.id === id)
 export const selected = () => byId(state.selected)
+/** Stacking order from back to front: all objects, with the string 'grid' where the grid lies. */
+export function getStack() {
+  const stack = [...state.items]
+  stack.splice(state.grid.level, 0, 'grid')
+  return stack
+}
+
+export function setStack(stack) {
+  const index = stack.indexOf('grid')
+  state.items = stack.filter((e) => e !== 'grid')
+  const isFront = state.items.length ? index === state.items.length : state.grid.level >= GRID_FRONT
+  state.grid.level = isFront ? GRID_FRONT : index
+}
+
 export const guidesOf = (axis) => (axis === 'x' ? state.guidesX : state.guidesY)
 
 /* ---------- Units & page ---------- */
@@ -90,7 +106,7 @@ export function snapPos(pos, size, targets) {
       }
     }
   }
-  return best ?? Math.round(pos / state.gridPx) * state.gridPx
+  return best ?? Math.round(pos / state.grid.px) * state.grid.px
 }
 
 export function snapGuide(n, axis) {
@@ -98,7 +114,7 @@ export function snapGuide(n, axis) {
   const length = axis === 'x' ? s.w : s.h
   let best = n
   if (state.snap) {
-    const targets = [0, length / 4, length / 2, (length * 3) / 4, length, Math.round(n / state.gridPx) * state.gridPx]
+    const targets = [0, length / 4, length / 2, (length * 3) / 4, length, Math.round(n / state.grid.px) * state.grid.px]
     let bestD = SNAP_PX / state.zoom
     for (const p of targets) {
       const d = Math.abs(p - n)

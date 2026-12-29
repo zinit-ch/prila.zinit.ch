@@ -51,7 +51,7 @@ pop.innerHTML = `
 document.body.append(pop)
 let pickerCtx = null // { root, onChange, hsv }
 
-function setFieldColor(root, hex) {
+export function setFieldColor(root, hex) {
   root.dataset.color = hex
   root.querySelector('.color-swatch').style.background = hex
   const input = root.querySelector('.color-hex')

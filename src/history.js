@@ -3,7 +3,7 @@
 import { $, endCrop, state } from './core.js'
 
 const LIMIT = 100
-const KEYS = ['format', 'orientation', 'layout', 'items', 'guidesX', 'guidesY']
+const KEYS = ['format', 'orientation', 'layout', 'grid', 'items', 'guidesX', 'guidesY']
 let stack = []
 let index = -1
 let savedKey = ''
