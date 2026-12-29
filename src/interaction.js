@@ -297,7 +297,7 @@ area.addEventListener(
 const isTyping = (el) => ['TEXTAREA', 'SELECT'].includes(el.tagName) || (el.tagName === 'INPUT' && el.type !== 'checkbox')
 
 window.addEventListener('keydown', (e) => {
-  if (isTyping(e.target)) return
+  if (isTyping(e.target) || $('dialog[open]')) return
   const mod = e.ctrlKey || e.metaKey
   const key = e.key.toLowerCase()
   if (mod && (key === 'z' || key === 'y')) {

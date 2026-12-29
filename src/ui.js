@@ -33,6 +33,40 @@ export function initTheme() {
   sync()
 }
 
+/* ---------- Arrow buttons in number fields ---------- */
+export const SPIN =
+  '<span class="spin"><button type="button" tabindex="-1" data-spin="1" aria-label="Erhöhen"></button><button type="button" tabindex="-1" data-spin="-1" aria-label="Verringern"></button></span>'
+
+function spin(input, amount) {
+  const step = parseFloat(input.step) || 1 // "any" → 1
+  const min = input.min === '' ? -Infinity : +input.min
+  const max = input.max === '' ? Infinity : +input.max
+  const value = (parseFloat(input.value) || 0) + amount * step
+  input.value = +Math.max(min, Math.min(max, value)).toFixed(2)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/** One press changes the value by one step (Shift: ten); holding the button repeats. */
+export function initSpinners() {
+  let timer = 0
+  const stop = () => clearTimeout(timer)
+  document.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('[data-spin]')
+    if (!btn || e.button !== 0) return
+    e.preventDefault()
+    document.activeElement?.blur?.() // the focused field is never overwritten, so let go of it first
+    const input = btn.closest('.field-unit').querySelector('input')
+    const amount = btn.dataset.spin * (e.shiftKey ? 10 : 1)
+    const repeat = (delay) => {
+      spin(input, amount)
+      timer = setTimeout(repeat, delay, 70)
+    }
+    stop()
+    repeat(320) // shorter than the undo debounce, so a hold is one undo step
+  })
+  for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, stop)
+}
+
 /* On small screens the side panels become one sheet that shows a single card (see style.css).
  * On desktop these classes have no effect. */
 let openPanel = null
