@@ -81,7 +81,7 @@
           <label class="check"><input id="showGrid" type="checkbox" checked /> Raster anzeigen</label>
           <label class="check"><input id="snapGrid" type="checkbox" checked /> Einrasten</label>
           <label class="field"><span>Rastergrösse</span>
-            <span class="field-unit"><input id="gridSize" type="number" inputmode="decimal" min="1" step="any" value="10" /><b id="gridUnit">mm</b></span>
+            <span class="field-unit"><input id="gridSize" type="number" inputmode="decimal" min="1" step="any" value="10" /><b id="gridUnit">mm</b><span class="spin"><button type="button" tabindex="-1" data-spin="1" aria-label="Erhöhen"></button><button type="button" tabindex="-1" data-spin="-1" aria-label="Verringern"></button></span></span>
           </label>
           <div class="label">Hilfslinien</div>
           <div class="grid2">
@@ -132,6 +132,20 @@
         <button type="button" data-tab="props"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9" /><circle cx="15.5" cy="7" r="2.5" /><circle cx="8.5" cy="17" r="2.5" /></svg>Objekt</button>
       </nav>
     </main>
+
+    <dialog class="page-dialog" id="pageDialog" aria-labelledby="pageDialogTitle">
+      <form method="dialog">
+        <h2 id="pageDialogTitle">PDF-Seite wählen</h2>
+        <p class="page-dialog-file" id="pageDialogFile"></p>
+        <div class="page-thumbs" id="pageThumbs"></div>
+        <div class="page-dialog-bar">
+          <label for="pageNumber">Seite</label>
+          <span class="field-unit"><input id="pageNumber" type="number" inputmode="numeric" min="1" step="1" required /><b id="pageCount"></b><span class="spin"><button type="button" tabindex="-1" data-spin="1" aria-label="Erhöhen"></button><button type="button" tabindex="-1" data-spin="-1" aria-label="Verringern"></button></span></span>
+          <button type="submit" class="btn primary" value="ok">Übernehmen</button>
+          <button type="submit" class="btn" value="cancel" formnovalidate>Abbrechen</button>
+        </div>
+      </form>
+    </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script type="module" src="/src/main.js"></script>

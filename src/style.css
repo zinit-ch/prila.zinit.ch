@@ -115,11 +115,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .card { flex: none; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 16px; }
 .card h2 { margin: 0 0 12px; font-size: 16px; line-height: 1.3; }
 .tabbar { display: none; }
-@media (max-width: 1200px) {
-  .workspace { grid-template-columns: 248px minmax(0, 1fr) 260px; }
-  .side { padding: 12px; }
-  .card { padding: 14px; }
-}
 
 /* ---------- Fields ---------- */
 .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 16px 0 8px; }
@@ -144,9 +139,15 @@ input[type=checkbox] { flex: none; accent-color: var(--accent); width: 16px; hei
 #properties .check { margin-top: 8px; }
 .field-unit, .color-field { display: flex; align-items: center; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
 .field-unit input[type=number], .color-field input[type=text] { flex: 1; height: 100%; border: 0; box-shadow: none; background: none; }
-.field-unit input { appearance: textfield; padding-right: 4px; }
+.field-unit input { appearance: textfield; padding: 0 2px 0 9px; }
 .field-unit input::-webkit-inner-spin-button { display: none; }
-.field-unit b { font-size: 12px; font-weight: 500; color: var(--muted); padding-right: 10px; }
+.field-unit b { font-size: 12px; font-weight: 500; color: var(--muted); padding-right: 5px; }
+.spin { flex: none; align-self: stretch; display: grid; grid-template-rows: 1fr 1fr; width: 20px; border-left: 1px solid var(--line); }
+.spin button { display: grid; place-items: center; min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.spin button + button { border-top: 1px solid var(--line); }
+.spin button::before { content: ""; border: solid transparent; border-width: 0 4px 5px; border-bottom-color: currentColor; }
+.spin button + button::before { border-width: 5px 4px 0; border-top-color: currentColor; }
+.spin button:hover { background: var(--accent-soft); color: var(--accent); }
 .color-field { padding-left: 6px; }
 .color-field input.color-hex { padding: 0 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .color-swatch { flex: none; width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(127, 127, 127, .4); cursor: pointer; padding: 0; }
@@ -182,6 +183,16 @@ input[type=checkbox] { flex: none; accent-color: var(--accent); width: 16px; hei
 .rotate-row .btn { min-height: 38px; }
 .object-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 .object-actions .btn { padding: 5px 6px; }
+
+/* ---------- Narrow desktop windows ---------- */
+@media (max-width: 1200px) {
+  .workspace { grid-template-columns: 248px minmax(0, 1fr) 280px; }
+  .side { padding: 12px; }
+  .card { padding: 14px; }
+  .side .grid2 .btn { padding: 5px 4px; }
+  .side .field-unit input[type=number] { font-size: 13px; padding-left: 7px; }
+  .side .spin { width: 17px; }
+}
 
 /* ---------- Layers ---------- */
 #layerList { display: flex; flex-direction: column; gap: 3px; margin: 0 -6px; }
@@ -282,6 +293,25 @@ input.cp-hex { flex: 1; height: 34px; font-family: ui-monospace, SFMono-Regular,
   .guide { --hit: calc(26px * var(--hz, 1)); }
 }
 
+/* ---------- PDF page dialog ---------- */
+.page-dialog { width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: 0 24px 64px rgba(17, 24, 39, .35); overflow: hidden; }
+.page-dialog::backdrop { background: rgba(11, 16, 32, .5); }
+.page-dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 26px); }
+.page-dialog h2, .page-dialog-file, .page-dialog-bar { flex: none; }
+.page-dialog h2 { margin: 16px 18px 0; font-size: 17px; }
+.page-dialog-file { margin: 2px 18px 12px; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-thumbs { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; padding: 14px 18px; background: var(--soft); border: solid var(--line); border-width: 1px 0; }
+.page-thumbs:focus-visible { outline: none; }
+.page-thumbs button { font: inherit; font-size: 13px; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 8px 8px 6px; border: 2px solid transparent; border-radius: 12px; background: none; cursor: pointer; }
+.page-thumbs button:hover { background: var(--accent-soft); }
+.page-thumbs button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.page-thumb { display: grid; place-items: center; width: 100%; height: 132px; }
+.page-thumb canvas { max-width: 100%; max-height: 132px; background: #fff; box-shadow: 0 1px 6px rgba(17, 24, 39, .25); }
+.page-dialog-bar { display: flex; align-items: center; gap: 10px; padding: 12px 18px; }
+.page-dialog-bar label { font-weight: 600; }
+.page-dialog-bar .field-unit { width: 130px; margin-right: auto; }
+.page-dialog-bar .field-unit b { white-space: nowrap; }
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
@@ -326,7 +356,7 @@ input.cp-hex { flex: 1; height: 34px; font-family: ui-monospace, SFMono-Regular,
   .tabbar button.active { color: var(--accent); background: var(--accent-soft); }
 
   /* 16px keeps iOS from zooming into focused fields */
-  input[type=text], input[type=number], select, textarea { font-size: 16px; }
+  input[type=text], input[type=number], .side .field-unit input[type=number], select, textarea { font-size: 16px; }
   input[type=text], input[type=number], select, .field-unit, .color-field, .guide-row .field-unit, .rotate-row .btn { height: 44px; min-height: 44px; }
   input[type=range] { height: 40px; }
   input[type=checkbox] { width: 20px; height: 20px; }
@@ -335,6 +365,11 @@ input.cp-hex { flex: 1; height: 34px; font-family: ui-monospace, SFMono-Regular,
   .color-swatch { width: 32px; height: 32px; }
   .x-btn { width: 40px; height: 40px; font-size: 20px; }
   .x-btn svg { width: 20px; height: 20px; }
+  .spin { width: 34px; }
+  .page-dialog-bar { flex-wrap: wrap; }
+  .page-dialog-bar .field-unit { flex: 1 0 70%; }
+  .side .spin { width: 34px; }
+  .page-dialog-bar .btn { flex: 1 0 40%; min-height: 44px; }
   .guide-row { grid-template-columns: 80px minmax(0, 1fr) 40px; }
   .layer-name { font-size: 15px; padding: 8px 4px; }
   .insert-grid { grid-template-columns: repeat(4, 1fr); }
@@ -365,7 +400,7 @@ input.cp-hex { flex: 1; height: 34px; font-family: ui-monospace, SFMono-Regular,
   :root { color-scheme: light !important; }
   html, body { height: auto; overflow: visible; background: #fff; }
   body, .workspace, .canvas, .stage { display: block; }
-  .topbar, .side, .tabbar, .canvas-toolbar, .ruler, .corner, .color-pop, .toast { display: none !important; }
+  .topbar, .side, .tabbar, .canvas-toolbar, .ruler, .corner, .color-pop, .toast, .page-dialog { display: none !important; }
   .canvas { border: 0; container-type: normal; }
   .canvas-area { overflow: visible; background: #fff; }
   .stage { position: static; width: auto !important; height: auto !important; }

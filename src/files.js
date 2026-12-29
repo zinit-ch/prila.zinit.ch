@@ -1,8 +1,10 @@
 /* Importing images/PDFs and exporting the page. */
-import { $, CSS_PX_PER_MM, FULL, MM, PT, pageSize, state, uid } from './core.js'
+import { $, CSS_PX_PER_MM, FULL, MM, PT, byId, pageSize, state, uid } from './core.js'
 import { addItem, finishCrops } from './actions.js'
 import { markSaved } from './history.js'
-import { page } from './render.js'
+import { choosePdfPage } from './page-dialog.js'
+import { renderProperties } from './panels.js'
+import { page, renderItems } from './render.js'
 import { toast } from './ui.js'
 
 const MAX_PIXELS = 16e6 // iOS Safari refuses larger canvases
@@ -20,10 +22,10 @@ export const addText = () =>
 export const addLabel = (type) => addItem({ id: uid(), type, ...centered(type === 'top' ? 150 : 180, 180) })
 
 /** `w`/`h` is the original physical size of the image in editor px. */
-function addImage(src, name, w, h) {
+function addImage(src, name, w, h, extra = {}) {
   const s = pageSize()
   const k = Math.min((s.w * 0.6) / w, (s.h * 0.6) / h)
-  addItem({ id: uid(), type: 'image', name, src, ...centered(w * k, h * k), keepRatio: true, crop: { ...FULL }, origW: w, origH: h })
+  addItem({ id: uid(), type: 'image', name, src, ...centered(w * k, h * k), keepRatio: true, crop: { ...FULL }, origW: w, origH: h, ...extra })
 }
 
 /* ---------- Import ---------- */
@@ -39,7 +41,8 @@ function loadImage(url) {
 const canvasBlob = (canvas) =>
   new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Canvas could not be encoded'))), 'image/png'))
 
-async function importPdf(file) {
+/** Opens a PDF, runs `fn` with it and frees its memory afterwards. */
+async function withPdf(file, fn) {
   // the legacy build also runs in somewhat older browsers (e.g. phones that no longer get updates)
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.min.mjs')
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url).toString()
@@ -52,19 +55,58 @@ async function importPdf(file) {
     iccUrl: assets + 'iccs/',
   })
   try {
-    const pdf = await task.promise
-    const p = await pdf.getPage(1)
-    const size = p.getViewport({ scale: 1 }) // PDF points
-    const scale = Math.min(PRINT_DPI / 72, Math.sqrt(MAX_PIXELS / (size.width * size.height)))
-    const viewport = p.getViewport({ scale })
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.floor(viewport.width)
-    canvas.height = Math.floor(viewport.height)
-    await p.render({ canvas, viewport }).promise
-    addImage(URL.createObjectURL(await canvasBlob(canvas)), file.name, size.width * PT, size.height * PT)
-    if (pdf.numPages > 1) toast(`«${file.name}» hat ${pdf.numPages} Seiten, importiert wurde Seite 1.`)
+    return await fn(await task.promise)
   } finally {
     task.destroy()
+  }
+}
+
+/** Renders one page as an image at print resolution; `w`/`h` is its physical size in editor px. */
+async function renderPdfPage(pdf, number) {
+  const p = await pdf.getPage(number)
+  const size = p.getViewport({ scale: 1 }) // PDF points
+  const scale = Math.min(PRINT_DPI / 72, Math.sqrt(MAX_PIXELS / (size.width * size.height)))
+  const viewport = p.getViewport({ scale })
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.floor(viewport.width)
+  canvas.height = Math.floor(viewport.height)
+  await p.render({ canvas, viewport }).promise
+  return { src: URL.createObjectURL(await canvasBlob(canvas)), w: size.width * PT, h: size.height * PT }
+}
+
+const pdfFiles = new Map() // imported multi-page PDFs by id, so that another page can be chosen later
+
+async function importPdf(file) {
+  await withPdf(file, async (pdf) => {
+    const number = pdf.numPages > 1 ? await choosePdfPage(pdf, file.name) : 1
+    if (!number) return
+    const { src, w, h } = await renderPdfPage(pdf, number)
+    if (pdf.numPages === 1) return addImage(src, file.name, w, h)
+    const pdfId = uid()
+    pdfFiles.set(pdfId, file)
+    addImage(src, file.name, w, h, { pdfId, pdfPage: number, pdfPages: pdf.numPages })
+  })
+}
+
+/** Replaces the shown page of an imported PDF; scale, crop, rotation and centre stay. */
+export async function changePdfPage(id) {
+  const { pdfId, pdfPage, name } = byId(id)
+  try {
+    await withPdf(pdfFiles.get(pdfId), async (pdf) => {
+      const number = await choosePdfPage(pdf, name, pdfPage)
+      if (!number || number === pdfPage) return
+      const { src, w, h } = await renderPdfPage(pdf, number)
+      const item = byId(id) // look it up again: undo may have replaced it in the meantime
+      if (!item) return
+      const nw = (item.w * w) / item.origW
+      const nh = (item.h * h) / item.origH
+      Object.assign(item, { src, pdfPage: number, origW: w, origH: h, x: item.x + (item.w - nw) / 2, y: item.y + (item.h - nh) / 2, w: nw, h: nh })
+      renderItems()
+      renderProperties()
+    })
+  } catch (err) {
+    console.error(err)
+    toast('Die Seite konnte nicht geladen werden.', true)
   }
 }
 

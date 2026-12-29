@@ -6,7 +6,8 @@ A browser-based print layout editor for arranging images, PDFs, preset labels, t
 
 - German interface in the style of [qrcr.zinit.ch](https://qrcr.zinit.ch); light by default, dark mode via the button in the header
 - Works on phones and tablets: one-finger pan, two-finger zoom, and the panels open as a sheet from the tab bar
-- Import images and the first page of PDFs (rendered at 300 dpi)
+- Import images and PDFs (rendered at 300 dpi); for PDFs with several pages you pick the page, and can change it later in the properties
+- Number fields have up/down arrows (hold to repeat, Shift = steps of 10)
 - Undo / redo, and a warning before leaving with unexported work
 - Resize, move, rotate (Shift = 15° steps), duplicate, delete and crop objects directly on the page
 - Zoom (buttons, slider, Ctrl/Cmd + mouse wheel, Fit)
@@ -59,7 +60,7 @@ Open the local URL shown by Vite.
 | `src/interaction.js` | Mouse, touch and keyboard |
 | `src/panels.js`, `src/color-picker.js` | Guides, layers, properties |
 | `src/actions.js`, `src/history.js` | Object operations, undo/redo |
-| `src/files.js` | Import and export |
+| `src/files.js`, `src/page-dialog.js` | Import and export, PDF page selection |
 | `src/ui.js` | Toast, theme, tabs |
 
 ## Build
@@ -91,4 +92,4 @@ The workflow runs on `v*` tags. A commit after a tag shows as e.g. `v1.0.0-3-gab
 
 ## Browser support
 
-Modern Chromium, Firefox, Edge, and Safari browsers are supported. PDF imports render the first page locally; no files are uploaded to a server.
+Modern Chromium, Firefox, Edge, and Safari browsers are supported. PDFs are rendered locally; no files are uploaded to a server.

@@ -6,7 +6,7 @@ import { hasUnsavedWork, initHistory, redo, undo } from './history.js'
 import { isDragging } from './interaction.js'
 import { renderGuideList, renderProperties } from './panels.js'
 import { applyPage, renderGrid, renderGuides, renderItems, renderLayout, renderRulers, setZoom, zoomToFit } from './render.js'
-import { initTabs, initTheme, showPanel } from './ui.js'
+import { initSpinners, initTabs, initTheme, showPanel } from './ui.js'
 
 /* ---------- Page, grid & guides ---------- */
 $('#pagePreset').onchange = (e) => ((state.format = e.target.value), applyPage())
@@ -89,6 +89,7 @@ window.addEventListener('beforeunload', (e) => hasUnsavedWork() && e.preventDefa
 $('#version').textContent = __APP_VERSION__ // injected at build time by vite.config.js (latest git tag)
 initTheme()
 initTabs()
+initSpinners()
 applyPage()
 renderItems()
 renderProperties()

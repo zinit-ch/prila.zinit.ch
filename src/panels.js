@@ -2,7 +2,9 @@
 import { $, BORDER_STYLES, FONTS, FULL, MIN_CROP, clamp, esc, fromUnit, guidesOf, pageSize, round, scalePct, selected, setCrop, setOriginalSize, setScale, state, toUnit } from './core.js'
 import { duplicateItem, removeItem, reorderItem, select, toggleCrop } from './actions.js'
 import { closePicker, colorField, initColorField } from './color-picker.js'
+import { changePdfPage } from './files.js'
 import { moveGuide, moveItem, renderGuides, renderItem, renderItems } from './render.js'
+import { SPIN } from './ui.js'
 
 const pct = (n) => round(n * 100, 1)
 
@@ -13,7 +15,7 @@ export function renderGuideList() {
     .map(({ axis, i, p }) => {
       const name = axis === 'x' ? 'Vertikal' : 'Horizontal'
       return `<div class="guide-row" data-axis="${axis}" data-index="${i}"><span>${name}</span>
-        <span class="field-unit"><input type="number" inputmode="decimal" step="any" value="${toUnit(p)}" aria-label="Position ${name}"><b>${state.unit}</b></span>
+        <span class="field-unit"><input type="number" inputmode="decimal" step="any" value="${toUnit(p)}" aria-label="Position ${name}"><b>${state.unit}</b>${SPIN}</span>
         <button type="button" class="x-btn" title="Hilfslinie entfernen" aria-label="Hilfslinie entfernen">×</button></div>`
     })
     .join('')
@@ -25,7 +27,7 @@ export function renderGuideList() {
       const s = pageSize()
       moveGuide(axis, index, clamp(fromUnit(+e.target.value), 0, axis === 'x' ? s.w : s.h))
     }
-    row.querySelector('button').onclick = () => {
+    row.querySelector('.x-btn').onclick = () => {
       guidesOf(axis).splice(index, 1)
       renderGuides()
     }
@@ -112,8 +114,10 @@ function layerRow(item) {
 /* ---------- Properties ---------- */
 /** The iOS decimal keypad has no minus key, so fields that accept negatives keep the full keyboard. */
 const SIGNED = ['px', 'py', 'prot']
+const LIMITS = { pw: 'min="1"', ph: 'min="1"', pfont: 'min="1"', pbw: 'min="0"', pbr: 'min="0"', ppad: 'min="0"' }
+const CROP_LIMITS = `min="0" max="${(1 - MIN_CROP) * 100}"`
 function numField(id, label, value, unit, step = 'any') {
-  return `<label class="field"><span>${label}</span><span class="field-unit"><input id="${id}" type="number" ${SIGNED.includes(id) ? '' : 'inputmode="decimal"'} step="${step}" value="${value}"><b>${unit}</b></span></label>`
+  return `<label class="field"><span>${label}</span><span class="field-unit"><input id="${id}" type="number" ${SIGNED.includes(id) ? '' : 'inputmode="decimal"'} ${id.startsWith('crop') ? CROP_LIMITS : LIMITS[id] || ''} step="${step}" value="${value}"><b>${unit}</b>${SPIN}</span></label>`
 }
 
 const options = (list, current) => list.map(([v, name]) => `<option value="${esc(v)}" ${v === current ? 'selected' : ''}>${name}</option>`).join('')
@@ -137,9 +141,12 @@ function textFields(item) {
 }
 
 function imageFields(item) {
-  return `
+  const pdfPage = `
+    <div class="label">PDF-Seite</div>
+    <button type="button" class="btn small wide" id="pdfPageBtn">Seite ${item.pdfPage} von ${item.pdfPages}: ändern</button>`
+  return `${item.pdfPages > 1 ? pdfPage : ''}
     <div class="label">Skalierung</div>
-    <div class="scale-row"><input id="pscaleRange" type="range" min="1" max="100" aria-label="Skalierung"><span class="field-unit"><input id="pscale" type="number" inputmode="decimal" min="1" step="any" aria-label="Skalierung in Prozent"><b>%</b></span></div>
+    <div class="scale-row"><input id="pscaleRange" type="range" min="1" max="100" aria-label="Skalierung"><span class="field-unit"><input id="pscale" type="number" inputmode="decimal" min="1" step="any" aria-label="Skalierung in Prozent"><b>%</b>${SPIN}</span></div>
     <button type="button" class="btn small wide" id="origBtn">In Originalgrösse anzeigen</button>
     <div class="label">Zuschneiden</div>
     <button type="button" class="btn small wide ${item.cropping ? 'primary' : ''}" id="cropBtn">${item.cropping ? 'Zuschneiden beenden' : 'Bild zuschneiden'}</button>
@@ -239,6 +246,7 @@ function bindImage(item, onNum) {
   const applyScale = (v) => v > 0 && setScale(item, v)
   onNum('pscaleRange', applyScale)
   onNum('pscale', applyScale)
+  if ($('#pdfPageBtn')) $('#pdfPageBtn').onclick = () => changePdfPage(item.id)
   $('#origBtn').onclick = () => {
     setOriginalSize(item)
     moveItem(item)
