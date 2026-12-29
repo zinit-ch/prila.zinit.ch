@@ -55,8 +55,10 @@ export function bindGridPanel() {
   }
   $('#printGrid').onchange = (e) => set('print', e.target.checked)
   $('#gridSize').oninput = (e) => +e.target.value > 0 && set('px', Math.max(2, fromUnit(+e.target.value)))
-  $('#gridLevel').onchange = (e) => {
-    set('level', e.target.value === 'front' ? GRID_FRONT : 0)
+  $('#gridLevel').onclick = (e) => {
+    const b = e.target.closest('button')
+    if (!b) return
+    set('level', b.dataset.level === 'front' ? GRID_FRONT : 0)
     renderLayers()
   }
   const transparency = (e) => e.target.value !== '' && set('opacity', 1 - clamp(+e.target.value, 0, 95) / 100)
@@ -78,8 +80,10 @@ export function syncGridPanel() {
   set('#gridAlpha', alpha)
   setFieldColor($('#gridColor'), color)
   const place = level === 0 ? 'back' : level >= state.items.length ? 'front' : 'between'
-  $('#gridLevel [value=between]').hidden = place !== 'between'
-  $('#gridLevel').value = place
+  document.querySelectorAll('[data-level]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.level === place) // neither one while the grid lies between objects
+    b.setAttribute('aria-pressed', b.dataset.level === place)
+  })
 }
 
 /* ---------- Layers ---------- */

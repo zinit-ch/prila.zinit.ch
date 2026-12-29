@@ -165,6 +165,7 @@ input[type=checkbox] { flex: none; accent-color: var(--accent); width: 16px; hei
 .seg button:hover { border-color: var(--line); }
 .seg button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 #palign { margin-top: 12px; }
+.seg-half button { flex: 1; }
 
 .insert-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .insert-grid button {
